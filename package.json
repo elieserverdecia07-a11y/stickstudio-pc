@@ -1,0 +1,21 @@
+{
+  "name": "stickstudio-pc",
+  "version": "0.1.5",
+  "description": "StickStudio para Windows",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.stickstudio.pc",
+    "productName": "StickStudio",
+    "win": {
+      "target": "nsis"
+    }
+  }
+}
