@@ -226,6 +226,29 @@ body.v-new .fixb .pri{padding:11px;font-size:14px}
 :root[data-theme="rojo_neon"] .ytbox,:root[data-theme="rojo_neon"] .empty-box,:root[data-theme="rojo_neon"] .ib,:root[data-theme="rojo_neon"] .regen-card{background:#230a12;border-color:#3a121d}
 :root[data-theme="rojo_neon"] .pj{border-bottom-color:#230a12}
 :root[data-theme="rojo_neon"] input[type=text],:root[data-theme="rojo_neon"] input[type=password],:root[data-theme="rojo_neon"] textarea,:root[data-theme="rojo_neon"] .edarea{background:#230a12;border-color:#3a121d;color:#fff1f3}
+
+/* Interfaz y tamano ajustados a 1366x768 */
+@media (min-width: 768px) {
+  main { max-width: 1080px; padding: 0 24px 84px; }
+  header { padding: 10px 0; margin-bottom: 10px; }
+  .nv { margin-bottom: 10px; }
+  .nv button { padding: 7px 10px; font-size: 16px; }
+  .lbl { margin: 10px 0 4px; }
+  .row button, .row.act-row button, .row.thin button, .thin button {
+    height: auto; min-height: 40px; padding: 8px 12px; font-size: 14px;
+  }
+  .tabs button { padding: 7px 0; }
+  .subtabs button { padding: 5px 8px; }
+  .pv img, .ib { max-width: 460px; max-height: 260px; }
+  .fixb { padding: 10px 24px; }
+  .fixb .pri { max-width: 1032px; padding: 11px; }
+  .edarea { max-width: 1020px; margin: 0 auto; font-size: 16px; }
+  .pn { top: 64px; right: max(24px, calc(50% - 540px)); width: 320px; }
+  .fab { right: max(24px, calc(50% - 540px)); bottom: 20px; }
+  body.v-new main > div { min-height: calc(100dvh - 110px) !important; }
+  body.v-new .fmts { margin-bottom: 4px; }
+  body.v-new .fmt { padding: 6px 8px; }
+}
 </style>
 </head>
 <body>

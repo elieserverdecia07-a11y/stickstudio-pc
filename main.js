@@ -3,8 +3,8 @@ const path = require('path');
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1100,
-    height: 780,
+    width: 1280,
+    height: 720,
     minWidth: 420,
     minHeight: 600,
     webPreferences: {
@@ -12,7 +12,8 @@ function createWindow() {
     }
   });
 
-  win.loadFile(path.join(__dirname, 'index.html'));
+  win.loadFile(path.join(__dirname, 'index.html')
+  win.maximize(););
 }
 
 app.whenReady().then(() => {
