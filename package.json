@@ -1,7 +1,7 @@
 {
   "name": "stickstudio-windows",
   "version": "0.1.5",
-  "description": "StickStudio \u2014 Panel de control para Windows (Generador de historias Stickman)",
+  "description": "StickStudio - Panel de control para Windows (Generador de historias Stickman)",
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
@@ -10,6 +10,10 @@
   "build": {
     "appId": "com.elieserverdecia.stickstudio",
     "productName": "StickStudio",
+    "files": [
+      "app/**/*",
+      "electron/**/*"
+    ],
     "win": {
       "target": [
         "nsis",
