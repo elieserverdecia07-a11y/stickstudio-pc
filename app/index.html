@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StickStudio — Panel de Control para Windows</title>
+<style>
+:root {
+  --bg-app: #eef2f9;
+  --bg-rail: #ffffff;
+  --bg-card: #ffffff;
+  --bg-subtle: #f5f7fc;
+  --tx-main: #182238;
+  --tx-muted: #64708a;
+  --tx-soft: #8d97ad;
+  --bd-line: #dce3f0;
+  --bd-strong: #c6d0e3;
+  --pri: #4263eb;
+  --pri-dark: #2f4bd1;
+  --pri-soft: #eef2ff;
+  --ok: #1ea97c;
+  --ok-soft: #e6f7f1;
+  --warn: #e09f1f;
+  --warn-soft: #fff8e6;
+  --err: #e04856;
+  --err-soft: #fdecee;
+  --shadow-sm: 0 2px 8px rgba(24, 34, 56, 0.04);
+  --shadow-md: 0 8px 24px rgba(24, 34, 56, 0.08);
+  --radius-lg: 14px;
+  --radius-md: 10px;
+  --radius-sm: 8px;
+}
+
+/* Dark / Neon / Custom Theme Support while defaulting to clean Desktop Studio UI */
+:root[data-theme="dark"], :root[data-theme="noche"] {
+  --bg-app: #0c1428;
+  --bg-rail: #111c36;
+  --bg-card: #152242;
+  --bg-subtle: #1b2b52;
+  --tx-main: #f4f6fc;
+  --tx-muted: #9aa8c7;
+  --tx-soft: #7382a3;
+  --bd-line: #243763;
+  --bd-strong: #324b82;
+  --pri: #5b7cfa;
+  --pri-dark: #4263eb;
+  --pri-soft: rgba(91, 124, 250, 0.16);
+  --ok-soft: rgba(30, 169, 124, 0.16);
+  --warn-soft: rgba(224, 159, 31, 0.16);
+  --err-soft: rgba(224, 72, 86, 0.16);
+}
+
+:root[data-theme="rojo_neon"] {
+  --bg-app: #0c0508;
+  --bg-rail: #15070d;
+  --bg-card: #1d0912;
+  --bg-subtle: #280c19;
+  --tx-main: #fff1f5;
+  --tx-muted: #c99aa8;
+  --bd-line: #3b1224;
+  --bd-strong: #591a35;
+  --pri: #ff1e42;
+  --pri-dark: #d90b2c;
+  --pri-soft: rgba(255, 30, 66, 0.16);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; background: var(--bg-app); color: var(--tx-main); font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-size: 14px; }
+
+/* Splash */
+#sp {
+  position: fixed; inset: 0; z-index: 200;
+  background: var(--bg-rail);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  transition: opacity 0.35s ease;
+}
+#sp.h { opacity: 0; pointer-events: none; }
+#sp img { width: 112px; height: 112px; border-radius: 50%; border: 3px solid var(--pri); object-fit: cover; }
+#sp b { font-size: 24px; letter-spacing: 0.2px; }
+#sp span { color: var(--tx-muted); font-size: 13px; }
+
+/* Window Frame */
+.win-shell {
+  display: flex; flex-direction: column; height: 100vh; width: 100vw; overflow: hidden;
+  background: var(--bg-app);
+}
+.win-titlebar {
+  height: 36px; min-height: 36px;
+  background: var(--bg-rail);
+  border-bottom: 1px solid var(--bd-line);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 12px;
+  user-select: none;
+  -webkit-app-region: drag;
+}
+.win-title-left { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--tx-muted); }
+.win-title-left img { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
+.win-controls { display: flex; align-items: center; gap: 4px; -webkit-app-region: no-drag; }
+.win-ctl-btn {
+  width: 28px; height: 24px; border: 0; background: transparent; color: var(--tx-muted);
+  border-radius: 6px; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; justify-content: center;
+}
+.win-ctl-btn:hover { background: var(--bg-subtle); color: var(--tx-main); }
+.win-ctl-btn.close:hover { background: var(--err); color: #fff; }
+
+/* Main Workspace: Left Sidebar + Right Content */
+.win-body {
+  flex: 1; display: flex; min-height: 0; overflow: hidden;
+}
+
+/* Left Sidebar */
+.sidebar {
+  width: 236px; min-width: 236px;
+  background: var(--bg-rail);
+  border-right: 1px solid var(--bd-line);
+  display: flex; flex-direction: column;
+  justify-content: space-between;
+  padding: 16px 12px 12px;
+  overflow-y: auto;
+}
+.brand-box {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding-bottom: 14px; border-bottom: 1px solid var(--bd-line); margin-bottom: 12px;
+}
+.brand-avatar-wrap {
+  position: relative; width: 66px; height: 66px; margin-bottom: 8px; cursor: pointer;
+}
+.brand-avatar-wrap img {
+  width: 66px; height: 66px; border-radius: 50%; object-fit: cover;
+  border: 2px solid var(--pri); box-shadow: var(--shadow-sm);
+}
+.brand-title { font-size: 17px; font-weight: 800; color: var(--tx-main); margin: 0; }
+.brand-sub { font-size: 11.5px; color: var(--tx-muted); margin-top: 2px; }
+
+.nav-list { display: flex; flex-direction: column; gap: 3px; }
+.nav-item {
+  width: 100%; border: 0; background: transparent; color: var(--tx-main);
+  padding: 9px 12px; border-radius: var(--radius-sm);
+  display: flex; align-items: center; gap: 10px;
+  font-size: 13.5px; font-weight: 500; text-align: left; cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.nav-item:hover { background: var(--bg-subtle); }
+.nav-item.active {
+  background: var(--pri-soft);
+  color: var(--pri);
+  font-weight: 700;
+  border: 1px solid color-mix(in srgb, var(--pri) 28%, transparent);
+}
+.nav-ico { width: 18px; text-align: center; font-size: 14px; flex-shrink: 0; }
+
+.sidebar-footer {
+  border-top: 1px solid var(--bd-line);
+  padding-top: 10px; margin-top: 12px;
+}
+.user-pill {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 8px; border-radius: var(--radius-sm); cursor: pointer;
+  transition: background 0.15s;
+}
+.user-pill:hover { background: var(--bg-subtle); }
+.user-pill-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.user-mini-av {
+  width: 28px; height: 28px; border-radius: 50%; background: var(--pri); color: #fff;
+  font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.user-name { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Right Main Area */
+.main-pane {
+  flex: 1; display: flex; flex-direction: column; min-width: 0; overflow-y: auto;
+  padding: 18px 24px 28px;
+}
+.top-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  margin-bottom: 18px; flex-wrap: wrap;
+}
+.top-heading h1 { margin: 0; font-size: 20px; font-weight: 800; color: var(--tx-main); }
+.top-heading p { margin: 2px 0 0; font-size: 12.5px; color: var(--tx-muted); }
+
+.top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.search-box {
+  position: relative; width: 260px;
+}
+.search-box input {
+  width: 100%; height: 36px; padding: 0 12px 0 34px;
+  border-radius: 999px; border: 1px solid var(--bd-line);
+  background: var(--bg-card); color: var(--tx-main); font-size: 13px; outline: none;
+}
+.search-box input:focus { border-color: var(--pri); }
+.search-box .s-ico {
+  position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+  color: var(--tx-soft); font-size: 13px; pointer-events: none;
+}
+
+.net-badge {
+  height: 34px; padding: 0 12px; border-radius: 999px;
+  background: var(--ok-soft); color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent);
+  font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+}
+.net-badge.off {
+  background: var(--err-soft); color: var(--err); border-color: color-mix(in srgb, var(--err) 30%, transparent);
+}
+.icon-circle-btn {
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 1px solid var(--bd-line); background: var(--bg-card); color: var(--tx-main);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 14px;
+}
+.icon-circle-btn:hover { background: var(--bg-subtle); }
+
+/* Dashboard Grid */
+.kpi-row {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px;
+}
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--bd-line);
+  border-radius: var(--radius-lg);
+  padding: 15px 18px;
+  box-shadow: var(--shadow-sm);
+}
+.card-title { font-size: 14px; font-weight: 700; color: var(--tx-main); margin: 0 0 6px; }
+.card-sub { font-size: 12px; color: var(--tx-muted); margin: 0; }
+.kpi-status { font-size: 12px; font-weight: 700; color: var(--ok); margin-bottom: 4px; }
+.kpi-status.warn { color: var(--warn); }
+.kpi-status.off { color: var(--err); }
+.kpi-big { font-size: 22px; font-weight: 800; color: var(--tx-main); margin: 6px 0 2px; display: flex; align-items: center; gap: 8px; }
+.kpi-row-flex { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.kv-line { font-size: 12.5px; color: var(--tx-muted); line-height: 1.55; }
+.kv-line b { color: var(--tx-main); font-weight: 600; }
+
+/* Progress Pipeline Card */
+.pipeline-card { margin-bottom: 16px; }
+.pipeline-flow {
+  display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 10px 0 12px;
+}
+.stage-pill {
+  flex: 1; min-width: 112px;
+  background: var(--bg-subtle); border: 1px solid var(--bd-line);
+  border-radius: var(--radius-sm); padding: 8px 10px; text-align: center;
+  cursor: pointer; transition: border-color 0.15s, background 0.15s;
+}
+.stage-pill:hover, .stage-pill.active {
+  border-color: var(--pri); background: var(--pri-soft);
+}
+.stage-pill b { display: block; font-size: 12px; color: var(--tx-main); }
+.stage-pill span { display: block; font-size: 11px; color: var(--tx-muted); margin-top: 2px; }
+.stage-arr { color: var(--tx-soft); font-size: 14px; flex-shrink: 0; }
+
+.strip-blocks {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px;
+  background: var(--bg-subtle); border: 1px solid var(--bd-line);
+  border-radius: var(--radius-md); padding: 10px 12px;
+}
+.mini-blk {
+  background: var(--bg-card); border: 1px solid var(--bd-line); border-radius: var(--radius-sm);
+  padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
+}
+.mini-blk-top { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 700; }
+.mini-blk-top span:last-child { color: var(--tx-muted); font-weight: 500; }
+.mini-thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.mini-thumb-box {
+  height: 28px; border-radius: 4px; background: var(--bg-subtle); border: 1px solid var(--bd-line);
+  display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--tx-soft); overflow: hidden;
+}
+.mini-thumb-box img { width: 100%; height: 100%; object-fit: cover; }
+.mini-wave {
+  height: 16px; border-radius: 4px;
+  background: repeating-linear-gradient(90deg, var(--bd-strong) 0 2px, transparent 2px 5px);
+  opacity: 0.75;
+}
+.mini-wave.ready {
+  background: repeating-linear-gradient(90deg, var(--pri) 0 2px, transparent 2px 5px);
+  opacity: 0.9;
+}
+
+/* Lower Dashboard Split */
+.dash-bottom {
+  display: grid; grid-template-columns: 1.65fr 1fr; gap: 16px; align-items: start;
+}
+
+/* Table */
+.data-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.data-table th {
+  text-align: left; font-size: 11.5px; font-weight: 700; color: var(--tx-muted);
+  padding: 8px 8px; border-bottom: 1px solid var(--bd-line);
+}
+.data-table td {
+  padding: 9px 8px; border-bottom: 1px solid var(--bd-line); font-size: 12.5px; vertical-align: middle;
+}
+.data-table tr:last-child td { border-bottom: 0; }
+.status-ok { color: var(--ok); font-weight: 600; }
+.status-wait { color: var(--tx-muted); font-weight: 600; }
+.status-run { color: var(--pri); font-weight: 600; }
+
+/* Right Column Widgets */
+.side-stack { display: flex; flex-direction: column; gap: 14px; }
+.policy-box {
+  background: var(--pri-soft);
+  border: 1px solid color-mix(in srgb, var(--pri) 25%, transparent);
+  border-radius: var(--radius-md); padding: 12px;
+  display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+}
+.thumb-preview-banner {
+  border-radius: var(--radius-md);
+  padding: 14px;
+  background: linear-gradient(120deg, #4f46e5 0%, #7c3aed 55%, #ec4899 100%);
+  color: #fff;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 10px;
+}
+.export-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 12px;
+}
+.export-tile {
+  border: 1px solid var(--bd-line); background: var(--bg-subtle); border-radius: var(--radius-sm);
+  padding: 8px 4px; text-align: center; cursor: pointer; transition: border-color 0.15s, transform 0.1s;
+}
+.export-tile:hover { border-color: var(--pri); transform: translateY(-1px); }
+.export-tile b { display: block; font-size: 11px; margin-top: 4px; }
+.export-tile small { display: block; font-size: 10px; color: var(--tx-muted); }
+
+/* Buttons & Inputs */
+.btn {
+  border: 1px solid var(--bd-line); background: var(--bg-card); color: var(--tx-main);
+  border-radius: var(--radius-sm); padding: 7px 12px; font-size: 12.5px; font-weight: 600;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.btn:hover:not(:disabled) { background: var(--bg-subtle); border-color: var(--bd-strong); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-pri {
+  background: var(--pri); color: #fff; border-color: var(--pri);
+}
+.btn-pri:hover:not(:disabled) { background: var(--pri-dark); border-color: var(--pri-dark); }
+.btn-soft {
+  background: var(--pri-soft); color: var(--pri); border-color: color-mix(in srgb, var(--pri) 25%, transparent);
+}
+.btn-full { width: 100%; }
+
+/* Sub-views (New Project, Scenes, Images, Anim, Voice, Export, Projects List) */
+.choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 8px 0 14px; }
+.choice-card {
+  border: 1.5px solid var(--bd-line); background: var(--bg-card); color: var(--tx-main);
+  border-radius: var(--radius-md); padding: 12px; text-align: left; cursor: pointer; position: relative;
+}
+.choice-card.on { border-color: var(--pri); background: var(--pri-soft); }
+.choice-card b { display: block; font-size: 13.5px; }
+.choice-card small { display: block; font-size: 11.5px; color: var(--tx-muted); margin-top: 3px; }
+
+.scene-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.scene-tab {
+  position: relative; min-width: 42px; padding: 7px 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--bd-line); background: var(--bg-card); color: var(--tx-main);
+  font-weight: 700; font-size: 12.5px; cursor: pointer;
+}
+.scene-tab.on { background: var(--pri); color: #fff; border-color: var(--pri); }
+.v-dot {
+  position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--err);
+}
+
+.field-lbl { font-size: 12px; font-weight: 700; color: var(--tx-muted); text-transform: uppercase; letter-spacing: 0.4px; margin: 12px 0 6px; }
+textarea.studio-ta, input.studio-in {
+  width: 100%; border: 1px solid var(--bd-line); background: var(--bg-subtle); color: var(--tx-main);
+  border-radius: var(--radius-md); padding: 10px 12px; font-family: inherit; font-size: 13.5px;
+}
+textarea.studio-ta { min-height: 110px; resize: vertical; }
+
+.proj-row-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 11px 14px; border: 1px solid var(--bd-line); border-radius: var(--radius-md);
+  background: var(--bg-card); margin-bottom: 8px;
+}
+.proj-row-main { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; cursor: pointer; }
+.proj-av {
+  width: 38px; height: 38px; border-radius: 50%; background: var(--pri-soft); color: var(--pri);
+  font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+
+/* Toast & Modal Overlay */
+#ts {
+  position: fixed; right: 20px; bottom: 20px; z-index: 300;
+  background: var(--tx-main); color: #fff; padding: 10px 16px; border-radius: var(--radius-sm);
+  font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  box-shadow: var(--shadow-md);
+}
+#ts.on { opacity: 1; }
+
+#ov { display: none; }
+#ov.on {
+  display: flex; position: fixed; inset: 0; z-index: 250;
+  align-items: center; justify-content: center; padding: 18px;
+  background: rgba(15, 23, 42, 0.48);
+}
+.modal-card {
+  width: min(460px, 100%); max-height: 85vh; overflow-y: auto;
+  background: var(--bg-card); border: 1px solid var(--bd-line); border-radius: var(--radius-lg);
+  padding: 18px; box-shadow: var(--shadow-md);
+}
+.modal-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.modal-hd h3 { margin: 0; font-size: 16px; font-weight: 800; }
+
+@media (max-width: 980px) {
+  .kpi-row, .dash-bottom, .strip-blocks { grid-template-columns: 1fr; }
+  .sidebar { width: 205px; min-width: 205px; }
+}
+</style>
+</head>
+<body>
+<div id="sp">
+  <img id="spi" alt="StickStudio">
+  <b>StickStudio</b>
+  <span>Panel de Control · Generador de historias Stickman para Windows</span>
+</div>
+
+<div class="win-shell">
+  <div class="win-titlebar">
+    <div class="win-title-left">
+      <img id="tb-ico" alt="">
+      <span>StickStudio</span>
+    </div>
+    <div class="win-controls">
+      <button type="button" class="win-ctl-btn" data-a="win-min" title="Minimizar">—</button>
+      <button type="button" class="win-ctl-btn" data-a="win-max" title="Maximizar">☐</button>
+      <button type="button" class="win-ctl-btn close" data-a="win-close" title="Cerrar">✕</button>
+    </div>
+  </div>
+
+  <div class="win-body">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-pane" id="main-pane"></main>
+  </div>
+</div>
+
+<div id="ov"></div>
+<div id="ts"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const sidebarEl = $('sidebar');
+const mainEl = $('main-pane');
+const ovEl = $('ov');
+
+const VER = 'v00.01.05-win';
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const ESTILO = 'Estilo visual: historia animada Stickman para YouTube en formato 16:9 sobre escenarios 2D coloridos, ricos y detallados (arquitectura, naturaleza, objetos y luces con profundidad; nunca fondo blanco vacío ni 3D realista), con iluminación cinematográfica limpia y sin ningún texto, letras ni globos de diálogo dentro de la imagen.';
+const PERSONAJE = 'Personajes: Stickman tradicionales de cabeza blanca redonda de contorno negro firme, SIEMPRE con rostro visible y expresivo que incluya dos ojos negros definidos, cejas expresivas y boca visible acorde a la emoción de la escena (sorpresa, seriedad, preocupación, determinación o asombro), nunca cabeza vacía ni sin rasgos faciales; cuerpo y extremidades en negro de trazo limpio y uniforme, con proporciones consistentes y ropa o accesorios temáticos sutiles según el relato; sin humanos realistas y sin diálogos escritos, narrando mediante expresión facial, postura, gesto y acción física.';
+const ESTILO_MINIATURA = 'Miniatura de YouTube en formato horizontal 16:9 de altísimo impacto visual, energía y contraste. Estilo ilustración 2D animada a todo color con contornos negros gruesos y limpios. Personajes Stickman con cabeza blanca/clara, SIEMPRE con ojos marcados, cejas expresivas y boca abierta o tensa según la emoción, extremidades negras delgadas, expresiones faciales intensas y ropa o accesorios temáticos sutiles, en poses dramáticas de confrontación, sorpresa o acción. Escenario épico y detallado a todo color con iluminación dramática, resplandores, humo o polvo, líneas de tensión centrales y flechas o efectos visuales que guían la mirada hacia los puntos clave. Incluye texto en español corto, grande, bold y muy legible con contorno grueso negro y relleno vibrante sin tapar rostros ni acciones principales.';
+
+const YT_POLICY_RULES = {
+  version: '2026.1',
+  promptGuard: 'REGLAS OBLIGATORIAS DE POLÍTICAS DE YOUTUBE: 1) Cero violencia gráfica explícita, sangre, heridas abiertas, cadáveres o armas apuntando en primer plano. 2) Cero lenguaje vulgar, insultos, discursos de odio, autolesiones o contenido sexual. 3) Arranque limpio y apto para anunciantes en título, miniatura y primeros 30 segundos. 4) Estilo Stickman 2D ilustrado.',
+  blockPatterns: [
+    { cat: 'Violencia gráfica / gore', re: /(sangre\s+abundante|desmembr\w*|mutilaci\w*|decapit\w*|cad[aá]ver\w*|v[ií]sceras|tortura\w*|masacre|ba[nñ]o\s+de\s+sangre|heridas?\s+abiertas?|gore)/gi },
+    { cat: 'Autolesión o peligro grave', re: /(suicidi\w*|autolesi\w*|cortarse\s+las\s+venas|quitarse\s+la\s+vida|fabricar\s+(?:una\s+)?bomba|explosivo\s+casero)/gi },
+    { cat: 'Contenido sexual / desnudez', re: /(pornograf\w*|desnudez|desnudo\s+expl[ií]cito|sexo\s+expl[ií]cito|acto\s+sexual|er[oó]tic\w*)/gi },
+    { cat: 'Odio o extremismo', re: /(supremac[ií]a\s+racial|limpieza\s+[eé]tnica|terroris\w+|exterminar\s+a\s+los|esv[aá]stica)/gi }
+  ],
+  warnPatterns: [
+    { cat: 'Violencia dramatizada / armas', re: /(sangre|sangrient\w*|matar|asesin\w*|cad[aá]ver|herid\w+|golpiza|apu[nñ]al\w*|disparo\w*|guerra\s+cruenta|brutal\s+batalla)/gi, advice: 'Usa acción épica o simbólica sin sangre ni detalles crudos.' },
+    { cat: 'Lenguaje fuerte', re: /(maldit\w*|idiota\w*|est[uú]pid\w*|mierda|carajo|puta\w*)/gi, advice: 'Usa un tono narrativo limpio apto para todo público.' }
+  ],
+  replacements: [
+    [/batalla\s+sangrienta/gi, 'enfrentamiento épico'],
+    [/guerra\s+sangrienta/gi, 'conflicto histórico'],
+    [/matar\s+a/gi, 'vencer a'],
+    [/asesinar\s+a/gi, 'derrotar a'],
+    [/sangre/gi, 'polvo y tensión'],
+    [/heridas?\s+graves?/gi, 'agotamiento tras el duelo'],
+    [/cad[aá]ver(?:es)?/gi, 'guerrero caído en la distancia'],
+    [/brutal/gi, 'intenso']
+  ]
+};
+
+const THEMES = [
+  ['claro', 'Studio Claro (Windows)'],
+  ['noche', 'Noche Dorada'],
+  ['dark', 'Azul Profundo'],
+  ['rojo_neon', 'Rojo Neón']
+];
+
+const K = ['fmt', 'dur', 'ritmo', 'enfoque', 'publico', 'cfg', 'tema', 'titulo', 'ok', 'pub', 'mini', 'mimg', 'esc'];
+const ld = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const sv = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function getApiKey() {
+  try { return String(localStorage.getItem('ps_gemini_key') || '').trim(); } catch (e) { return ''; }
+}
+function setApiKey(k) {
+  try {
+    const clean = String(k || '').trim();
+    if (clean) localStorage.setItem('ps_gemini_key', clean);
+    else localStorage.removeItem('ps_gemini_key');
+    return true;
+  } catch (e) { return false; }
+}
+
+const S = {
+  fmt: '16:9',
+  dur: 5,
+  ritmo: 'dinamico',
+  enfoque: 'historia_real',
+  publico: 'adultos',
+  cfg: { n: 5, sec: 60, sub: 3, enfoque: 'historia_real', publico: 'adultos', fmt: '16:9' },
+  view: 'dashboard',
+  q: '',
+  tema: '',
+  titulo: '',
+  ok: false,
+  pub: '',
+  mini: '',
+  mimg: '',
+  esc: [],
+  sel: 0,
+  isel: 0,
+  asel: 0,
+  vsel: 0,
+  busy: '',
+  err: '',
+  errPopup: null,
+  msg: '',
+  id: null,
+  ready: false,
+  online: navigator.onLine,
+  theme: ld('ps_theme', 'claro'),
+  modal: null,
+  latencyMs: 12
+};
+
+let logo = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="#0f172a" stroke="#4263eb" stroke-width="6"/><circle cx="60" cy="40" r="14" fill="#fff"/><path d="M60 54v28M34 66h52M60 82l-18 24M60 82l18 24" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>');
+try { const l = localStorage.getItem('ps_logo'); if (l && (l.startsWith('data:image/') || l.startsWith('http'))) logo = l; } catch (e) {}
+
+function applyTheme(id) {
+  const valid = THEMES.some(t => t[0] === id) ? id : 'claro';
+  document.documentElement.setAttribute('data-theme', valid);
+  S.theme = valid;
+  sv('ps_theme', valid);
+}
+
+function sanitizeYouTubeText(text) {
+  let out = String(text || '');
+  YT_POLICY_RULES.replacements.forEach(([rx, rep]) => { out = out.replace(rx, rep); });
+  return out;
+}
+
+function evaluateProjectYouTubeCompliance() {
+  const issues = [];
+  const bag = [
+    ['Título', S.titulo],
+    ['Miniatura', S.mini],
+    ['Publicación', S.pub],
+    ...(S.esc || []).flatMap((e, i) => [
+      ['Escena ' + (i + 1), e.desc],
+      ['Voz ' + (i + 1), e.voz],
+      ['Imagen ' + (i + 1), e.img],
+      ['Animación ' + (i + 1), e.anim]
+    ])
+  ];
+  for (const [area, txt] of bag) {
+    const str = String(txt || '');
+    if (!str) continue;
+    for (const r of YT_POLICY_RULES.blockPatterns) {
+      if (r.re.test(str)) issues.push({ level: 'block', area, cat: r.cat });
+      r.re.lastIndex = 0;
+    }
+    for (const r of YT_POLICY_RULES.warnPatterns) {
+      if (r.re.test(str)) issues.push({ level: 'warn', area, cat: r.cat });
+      r.re.lastIndex = 0;
+    }
+  }
+  const hasBlock = issues.some(x => x.level === 'block');
+  const hasWarn = issues.some(x => x.level === 'warn');
+  return { status: hasBlock ? 'block' : (hasWarn ? 'warn' : 'ok'), issues };
+}
+
+function autoSanitizeProjectForYouTube() {
+  let count = 0;
+  const fix = v => { const n = sanitizeYouTubeText(v); if (n !== String(v || '')) count++; return n; };
+  S.titulo = fix(S.titulo);
+  S.pub = fix(S.pub);
+  S.mini = fix(S.mini);
+  (S.esc || []).forEach(e => {
+    e.desc = fix(e.desc);
+    e.voz = fix(e.voz);
+    e.img = fix(e.img);
+    e.anim = fix(e.anim);
+    if (Array.isArray(e.subEscenas)) {
+      e.subEscenas.forEach(s => {
+        s.promptImg = fix(s.promptImg);
+        s.promptAnim = fix(s.promptAnim);
+      });
+    }
+  });
+  return count;
+}
+
+function subCountFor(dur, ritmo) {
+  if (ritmo === 'agil') return dur === 20 ? 6 : 4;
+  return dur === 20 ? 4 : 3;
+}
+
+function fmtT(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return m + ':' + String(sec).padStart(2, '0') + ' min';
+}
+
+function rng(i) {
+  const c = S.cfg || { n: 5, sec: 60 };
+  if (c.sec < 60) return (i * c.sec) + '–' + ((i + 1) * c.sec) + ' s';
+  return fmtT(c.sec);
+}
+
+function defaultPlanLabel(subIdx, subCount) {
+  const roles = ['Plano general del entorno', 'Reacción y postura del Stickman', 'Detalle o símbolo clave', 'Giro o cierre del bloque', 'Contraste visual o transición', 'Remate antes del corte'];
+  return roles[subIdx % roles.length] + (subCount > 1 ? ' (' + (subIdx + 1) + '/' + subCount + ')' : '');
+}
+
+function blank() {
+  S.esc = Array.from({ length: 5 }, (_, i) => ({
+    nombre: ['Gancho Inicial', 'Desarrollo', 'Conflicto', 'Clímax', 'Desenlace'][i] || ('Bloque ' + (i + 1)),
+    desc: '', img: '', anim: '', voz: '', imgData: '', subEscenas: [], subSel: 0
+  }));
+  S.enfoque = 'historia_real';
+  S.publico = 'adultos';
+  S.titulo = '';
+  S.pub = '';
+  S.mini = '';
+  S.mimg = '';
+  S.cfg = { n: 5, sec: 60, sub: 3, enfoque: 'historia_real', publico: 'adultos', fmt: '16:9' };
+  S.ok = false;
+  S.sel = S.isel = S.asel = S.vsel = 0;
+  S.id = null;
+}
+
+function toast(msg) {
+  const el = $('ts');
+  el.textContent = msg;
+  el.className = 'on';
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { el.className = ''; }, 2400);
+}
+
+function projectMeta(snap) {
+  const d = snap || {};
+  const c = d.cfg || {};
+  const fmt = c.fmt || d.fmt || '16:9';
+  if (fmt === '16:9') {
+    const mins = d.dur || (c.n && c.sec ? Math.round((c.n * c.sec) / 60) : 5);
+    return 'YouTube · ' + mins + ' min';
+  }
+  return 'Reels · 9:16';
+}
+
+function guardar() {
+  if (!S.titulo && !S.tema) { toast('No hay datos de proyecto para guardar todavía'); return; }
+  const all = ld('ps_proj', []);
+  const snap = {};
+  K.forEach(k => { snap[k] = S[k]; });
+  snap.tema = S.tema || S.titulo;
+  const now = Date.now();
+  let p = all.find(x => x.id === S.id);
+  if (!p) { S.id = now; p = { id: now }; all.push(p); }
+  p.tema = snap.tema;
+  p.fecha = now;
+  p.data = JSON.parse(JSON.stringify(snap));
+  p.meta = projectMeta(snap);
+  toast(sv('ps_proj', all) ? '✓ Proyecto guardado en equipo' : 'No hay espacio suficiente en localStorage');
+}
+
+function abrir(id) {
+  const p = ld('ps_proj', []).find(x => String(x.id) === String(id));
+  if (!p) return;
+  blank();
+  K.forEach(k => { if (p.data && p.data[k] !== undefined) S[k] = p.data[k]; });
+  S.tema = p.tema || S.tema || '';
+  S.id = p.id;
+  S.view = 'dashboard';
+  toast('Proyecto cargado: ' + (p.tema || S.titulo));
+}
+
+function showModal(title, bodyHtml, footerHtml = '') {
+  S.modal = { title, bodyHtml, footerHtml };
+  renderOv();
+}
+function closeModal() {
+  S.modal = null;
+  renderOv();
+}
+
+function renderOv() {
+  if (!S.modal) { ovEl.className = ''; ovEl.innerHTML = ''; return; }
+  ovEl.className = 'on';
+  ovEl.innerHTML = '<div class="modal-card" role="dialog" aria-modal="true">'
+    + '<div class="modal-hd"><h3>' + esc(S.modal.title) + '</h3><button type="button" class="btn" data-a="close-modal">✕</button></div>'
+    + '<div>' + S.modal.bodyHtml + '</div>'
+    + (S.modal.footerHtml ? '<div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">' + S.modal.footerHtml + '</div>' : '')
+    + '</div>';
+}
+
+/* Gemini API Integration */
+async function ensureGeminiKey() {
+  const k = getApiKey();
+  if (k) return k;
+  showModal(
+    'Clave de API de Gemini',
+    '<p class="card-sub" style="margin-bottom:10px">Ingresa tu clave de Gemini para generar guiones, escenas, animaciones, voz en off e imágenes.</p>'
+    + '<input type="password" id="m-gkey" class="studio-in" placeholder="AIza..." value="' + esc(getApiKey()) + '">',
+    '<button type="button" class="btn" data-a="clr-key">Borrar</button><button type="button" class="btn btn-pri" data-a="save-key">Guardar Clave</button>'
+  );
+  throw new Error('Falta configurar la clave de API de Gemini.');
+}
+
+async function callGemini(prompt, { json = false } = {}) {
+  const key = await ensureGeminiKey();
+  const models = [GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+  let lastErr = '';
+  for (const model of models) {
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: json ? { responseMimeType: 'application/json' } : {}
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [];
+      return parts.map(x => x.text || '').join('
+').trim();
+    }
+    lastErr = (data && data.error && data.error.message) || ('HTTP ' + res.status);
+  }
+  throw new Error(lastErr || 'Error al consultar Gemini.');
+}
+
+async function askJson(prompt) {
+  const raw = await callGemini(prompt, { json: true });
+  const clean = String(raw).replace(/```json|```/g, '').trim();
+  const i = clean.indexOf('{'), j = clean.lastIndexOf('}');
+  if (i < 0 || j < i) throw new Error('Respuesta JSON no válida de Gemini.');
+  return JSON.parse(clean.slice(i, j + 1));
+}
+
+async function callGeminiImage(prompt, fmt) {
+  const key = await ensureGeminiKey();
+  const safePrompt = sanitizeYouTubeText(prompt) + ' Estilo animación Stickman 2D apto para todo público, sin texto ni marcas de agua.';
+  const aspect = fmt === '9:16' ? '9:16' : '16:9';
+  const models = ['gemini-3.5-flash-image', 'gemini-2.5-flash-image'];
+  let lastErr = '';
+  for (const model of models) {
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: safePrompt }] }],
+        generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: aspect } }
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [];
+      for (const pt of parts) {
+        const inline = pt.inlineData || pt.inline_data;
+        if (inline && inline.data) return 'data:' + (inline.mimeType || 'image/png') + ';base64,' + inline.data;
+      }
+      lastErr = 'El modelo no devolvió imagen.';
+    } else {
+      lastErr = (data && data.error && data.error.message) || ('HTTP ' + res.status);
+    }
+  }
+  throw new Error(lastErr || 'No se pudo generar la imagen.');
+}
+
+async function generateFullProject(temaVal) {
+  const yt = S.fmt === '16:9';
+  const c = !yt
+    ? { n: 6, sec: 10, sub: 1 }
+    : Object.assign(S.dur === 5 ? { n: 5, sec: 60 } : S.dur === 10 ? { n: 10, sec: 60 } : { n: 10, sec: 120 }, { sub: subCountFor(S.dur, S.ritmo) });
+  const fmtStr = yt ? 'horizontal 16:9' : 'vertical 9:16';
+
+  const d = await askJson(
+    'Eres creador de historias Stickman para YouTube (' + fmtStr + '). Tema: «' + temaVal + '». ' + YT_POLICY_RULES.promptGuard +
+    ' Responde SOLO con JSON válido en español: {"titulo":"título atractivo (máx. 8 palabras)","publicacion":"descripción con emojis y 4 hashtags al final"' +
+    (yt ? ',"prompt_miniatura":"prompt de miniatura 16:9 stickman 2d de alto impacto"' : '') +
+    ',"escenas":[{"nombre":"título corto del tramo","descripcion":"acción stickman y escenario 2d en ' + c.sec + 's","prompt_imagen":"prompt de imagen stickman 2d sin texto","voz":"narración de voz en off en español para ' + c.sec + 's","animacion":"prompt de movimiento de cámara y acción stickman para ' + c.sec + 's"}]} con EXACTAMENTE ' + c.n + ' escenas.'
+  );
+
+  S.cfg = Object.assign(c, { fmt: S.fmt, enfoque: S.enfoque, publico: S.publico });
+  S.titulo = sanitizeYouTubeText(d.titulo || temaVal);
+  S.pub = sanitizeYouTubeText(d.publicacion || '');
+  S.mini = yt ? (sanitizeYouTubeText(d.prompt_miniatura || '') + ' ' + ESTILO_MINIATURA).trim() : '';
+  S.esc = (d.escenas || []).slice(0, c.n).map((e, idx) => {
+    const subCount = yt ? Math.max(1, c.sub || 1) : 1;
+    const step = Math.round(c.sec / subCount);
+    const subEscenas = Array.from({ length: subCount }, (_, j) => ({
+      idx: j,
+      codigo: (idx + 1) + '.' + (j + 1),
+      rango: (j * step) + '–' + ((j + 1) * step) + ' s',
+      durSec: step,
+      plano: defaultPlanLabel(j, subCount),
+      promptImg: (sanitizeYouTubeText(e.prompt_imagen || e.descripcion || '') + ' ' + defaultPlanLabel(j, subCount) + '. ' + ESTILO + ' ' + PERSONAJE).trim(),
+      promptAnim: sanitizeYouTubeText(e.animacion || 'Movimiento suave y acción Stickman 2D sin texto') + ' (' + step + ' s).',
+      imgData: ''
+    }));
+    return {
+      nombre: e.nombre || ('Bloque ' + (idx + 1)),
+      desc: sanitizeYouTubeText(e.descripcion || ''),
+      img: (sanitizeYouTubeText(e.prompt_imagen || '') + ' ' + ESTILO + ' ' + PERSONAJE).trim(),
+      anim: sanitizeYouTubeText(e.animacion || '') + ' Sin diálogo ni texto.',
+      voz: sanitizeYouTubeText(e.voz || ''),
+      imgData: '',
+      subEscenas,
+      subSel: 0
+    };
+  });
+}
+
+/* Exports */
+function saveFile(filename, data) {
+  const blob = data instanceof Blob ? data : new Blob([data], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function toText() {
+  let out = (S.titulo || S.tema || 'Proyecto StickStudio') + '
+
+PUBLICACIÓN
+' + (S.pub || '') + '
+
+';
+  if (S.mini) out += 'MINIATURA
+' + S.mini + '
+
+';
+  (S.esc || []).forEach((e, i) => {
+    out += 'BLOQUE ' + (i + 1) + ' · ' + (e.nombre || '') + ' (' + rng(i) + ')
+';
+    if (e.desc) out += 'Guion: ' + e.desc + '
+';
+    if (e.voz) out += 'Voz en off: ' + e.voz + '
+';
+    if (e.img) out += 'Prompt Imagen: ' + e.img + '
+';
+    if (e.anim) out += 'Prompt Animación: ' + e.anim + '
+';
+    out += '
+';
+  });
+  return out.trim();
+}
+
+async function doExport(k) {
+  S.busy = 'exp'; render();
+  try {
+    const baseName = (String(S.titulo || S.tema || 'StickStudio').replace(/[^A-Za-z0-9À-ÿ ]+/g, '').trim().slice(0, 40) || 'StickStudio').replace(/\s+/g, '-');
+    if (k === 'txt') {
+      saveFile(baseName + '.txt', toText());
+      toast('✓ Exportado como ' + baseName + '.txt');
+    } else if (k === 'pdf') {
+      if (!window.PDFLib) {
+        await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      }
+      const { PDFDocument, StandardFonts, rgb } = PDFLib;
+      const doc = await PDFDocument.create();
+      const f = await doc.embedFont(StandardFonts.Helvetica);
+      const fb = await doc.embedFont(StandardFonts.HelveticaBold);
+      let pg = doc.addPage([595, 842]), y = 790;
+      const safe = t => String(t || '').replace(/[^
+ -~¡-ÿ]/g, '');
+      safe(toText()).split('
+').forEach(line => {
+        if (y < 54) { pg = doc.addPage([595, 842]); y = 790; }
+        pg.drawText(line.slice(0, 92), { x: 45, y, size: line.startsWith('BLOQUE') ? 12 : 10, font: line.startsWith('BLOQUE') ? fb : f, color: rgb(0.1, 0.14, 0.22) });
+        y -= 15;
+      });
+      saveFile(baseName + '.pdf', await doc.save());
+      toast('✓ Exportado como ' + baseName + '.pdf');
+    } else if (k === 'docx') {
+      if (!window.docx) {
+        await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/docx@9.8.1/dist/index.iife.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      }
+      const D = docx;
+      const paras = toText().split('
+').map(l => new D.Paragraph({ children: [new D.TextRun(l)] }));
+      const blob = await D.Packer.toBlob(new D.Document({ sections: [{ children: paras }] }));
+      saveFile(baseName + '.docx', blob);
+      toast('✓ Exportado como ' + baseName + '.docx');
+    } else {
+      if (!window.PptxGenJS) {
+        await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/pptxgenjs@4.0.1/dist/pptxgen.bundle.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      }
+      const p = new PptxGenJS();
+      p.layout = 'LAYOUT_16x9';
+      (S.esc || []).forEach((e, i) => {
+        const sl = p.addSlide();
+        sl.background = { color: '0F172A' };
+        sl.addText('Bloque ' + (i + 1) + ' · ' + (e.nombre || ''), { x: 0.5, y: 0.4, w: 9, h: 0.6, fontSize: 22, bold: true, color: 'F2C230' });
+        sl.addText((e.desc || '') + '
+
+Voz: ' + (e.voz || ''), { x: 0.5, y: 1.2, w: 9, h: 3.8, fontSize: 13, color: 'F8FAFC' });
+      });
+      const buf = await p.write({ outputType: 'arraybuffer' });
+      saveFile(baseName + '.pptx', buf);
+      toast('✓ Exportado como ' + baseName + '.pptx');
+    }
+  } catch (err) {
+    toast('Error al exportar: ' + (err.message || err));
+  } finally {
+    S.busy = '';
+    render();
+  }
+}
+
+/* Render Sidebar */
+function renderSidebar() {
+  const navs = [
+    ['dashboard', '🏠', 'Dashboard'],
+    ['new', '➕', 'Nuevo Proyecto'],
+    ['datos', '📄', 'Escenas y Guion'],
+    ['img', '🖼️', 'Prompts de Imagen'],
+    ['anim', '🎬', 'Animaciones'],
+    ['voz', '🎙️', 'Voz en Off'],
+    ['exp', '⬇️', 'Exportar Proyecto'],
+    ['pol', '🛡️', 'Políticas YouTube'],
+    ['config', '⚙️', 'Configuración']
+  ];
+  sidebarEl.innerHTML = ''
+    + '<div>'
+    + '  <div class="brand-box">'
+    + '    <label class="brand-avatar-wrap" title="Cambiar logo">'
+    + '      <img src="' + esc(logo) + '" alt="StickStudio">'
+    + '      <input type="file" id="logo-inp" accept="image/*" hidden>'
+    + '    </label>'
+    + '    <div class="brand-title">StickStudio</div>'
+    + '    <div class="brand-sub">Estudio de Animación Stickman</div>'
+    + '  </div>'
+    + '  <nav class="nav-list">'
+    + navs.map(([v, ico, lbl]) => '<button type="button" class="nav-item' + (S.view === v ? ' active' : '') + '" data-a="nav" data-v="' + v + '"><span class="nav-ico">' + ico + '</span><span>' + esc(lbl) + '</span></button>').join('')
+    + '  </nav>'
+    + '</div>'
+    + '<div class="sidebar-footer">'
+    + '  <div class="user-pill" data-a="open-projects">'
+    + '    <div class="user-pill-left"><span class="user-mini-av">EV</span><span class="user-name">Elieser V.</span></div>'
+    + '    <span style="color:var(--tx-soft)">›</span>'
+    + '  </div>'
+    + '</div>';
+
+  const inp = $('logo-inp');
+  if (inp) {
+    inp.onchange = ev => {
+      const f = ev.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        logo = r.result;
+        try { localStorage.setItem('ps_logo', logo); } catch (e) {}
+        $('tb-ico').src = logo;
+        render();
+      };
+      r.readAsDataURL(f);
+    };
+  }
+}
+
+/* Render Top Header */
+function renderTopBar(title, subtitle) {
+  const netCls = S.online ? 'net-badge' : 'net-badge off';
+  const netTxt = S.online ? '● Red Conectada' : '● Sin Conexión';
+  return '<div class="top-bar">'
+    + '<div class="top-heading"><h1>' + esc(title) + '</h1><p>' + esc(subtitle) + '</p></div>'
+    + '<div class="top-actions">'
+    + '  <div class="search-box"><span class="s-ico">🔍</span><input type="text" id="q-inp" placeholder="Buscar proyecto..." value="' + esc(S.q) + '"></div>'
+    + '  <span class="' + netCls + '">' + netTxt + '</span>'
+    + '  <button type="button" class="icon-circle-btn" data-a="open-key" title="Clave API Gemini">🔑</button>'
+    + '  <button type="button" class="icon-circle-btn" data-a="save-proj" title="Guardar proyecto">💾</button>'
+    + '</div>'
+    + '</div>';
+}
+
+/* Render Dashboard (Matches Reference Layout) */
+function renderDashboard() {
+  const escList = S.esc || [];
+  const nBloques = escList.length || 5;
+  const subPer = (S.cfg && S.cfg.sub) || 3;
+  const totalSubs = nBloques * subPer;
+  const ritmoTxt = S.ritmo === 'agil' ? 'Muy ágil (4 tomas · 15s)' : 'Dinámico (3 tomas · 20s)';
+  const durMin = S.dur || 5;
+  const pol = evaluateProjectYouTubeCompliance();
+  const polBadge = pol.status === 'ok'
+    ? 'Apto para monetización · 0 alertas'
+    : (pol.status === 'block' ? 'Bloqueo detectado · ' + pol.issues.length + ' alerta(s)' : 'Revisión sugerida · ' + pol.issues.length + ' aviso(s)');
+
+  const stages = [
+    ['Bloque 1', S.titulo ? 'Título listo' : 'Gancho Inicial', 'datos'],
+    ['Bloque 2', 'Desarrollo', 'datos'],
+    ['Bloque 3', 'Conflicto', 'img'],
+    ['Bloque 4', 'Clímax', 'anim'],
+    ['Bloque 5', 'Desenlace', 'voz']
+  ];
+
+  const stripHtml = escList.slice(0, 5).map((sc, i) => {
+    const subs = Array.isArray(sc.subEscenas) && sc.subEscenas.length ? sc.subEscenas.slice(0, 3) : [0, 1, 2];
+    const thumbsHtml = subs.map((s, j) => {
+      const uri = (s && s.imgData) || (j === 0 && sc.imgData) || '';
+      return '<div class="mini-thumb-box">' + (uri ? '<img src="' + esc(uri) + '" alt="">' : '🖼️') + '</div>';
+    }).join('');
+    return '<div class="mini-blk">'
+      + '<div class="mini-blk-top"><span>Bloque ' + (i + 1) + '</span><span>' + esc(rng(i)) + '</span></div>'
+      + '<div class="mini-thumbs">' + thumbsHtml + '</div>'
+      + '<div class="mini-wave' + (sc.voz ? ' ready' : '') + '"></div>'
+      + '</div>';
+  }).join('');
+
+  const rowsHtml = escList.map((sc, i) => {
+    const subs = Array.isArray(sc.subEscenas) ? sc.subEscenas : [];
+    const genCount = subs.filter(x => x.imgData).length + (sc.imgData && !subs.some(x => x.imgData) ? 1 : 0);
+    const totalImg = subs.length || 3;
+    const imgStatus = genCount > 0
+      ? '<span class="status-ok">✓ ' + genCount + '/' + totalImg + ' Generadas</span>'
+      : '<span class="status-wait">○ Pendiente</span>';
+    const vozStatus = S.busy === 'gen' && !sc.voz
+      ? '<span class="status-run">↻ Generando…</span>'
+      : (sc.voz ? '<span class="status-ok">✓ Voz lista</span>' : '<span class="status-wait">○ Sin voz</span>');
+    return '<tr>'
+      + '<td><b>Bloque ' + (i + 1) + '</b></td>'
+      + '<td>' + esc(sc.nombre || ('Tramo ' + (i + 1))) + '</td>'
+      + '<td>' + esc(rng(i)) + '</td>'
+      + '<td>' + totalImg + ' sub-escenas</td>'
+      + '<td>' + imgStatus + '</td>'
+      + '<td>' + vozStatus + '</td>'
+      + '<td>'
+      + '  <button type="button" class="btn" style="padding:4px 8px;font-size:11.5px" data-a="edit-scene" data-i="' + i + '">Editar</button>'
+      + '  <button type="button" class="btn btn-soft" style="padding:4px 8px;font-size:11.5px" data-a="gen-scene-img" data-i="' + i + '">Generar</button>'
+      + '</td>'
+      + '</tr>';
+  }).join('');
+
+  return renderTopBar('StickStudio', 'Panel de control · Generador de historias Stickman para Windows')
+    + '<div class="kpi-row">'
+    + '  <div class="card">'
+    + '    <div class="kpi-status ' + (S.online ? '' : 'off') + '">' + (S.online ? 'Óptima · API Gemini activa' : 'Sin conexión a red') + '</div>'
+    + '    <div class="card-title">Estado de Conexión</div>'
+    + '    <div class="kpi-row-flex" style="margin-top:8px">'
+    + '      <div class="kpi-big"><span style="color:var(--ok)">●</span> ' + S.latencyMs + ' ms</div>'
+    + '      <svg width="86" height="28" viewBox="0 0 86 28"><polyline fill="none" stroke="#1ea97c" stroke-width="2.5" points="2,22 18,16 32,20 48,10 64,14 84,5"/></svg>'
+    + '    </div>'
+    + '  </div>'
+    + '  <div class="card">'
+    + '    <div class="card-title">Configuración de Video</div>'
+    + '    <div class="kv-line" style="margin-top:8px">'
+    + '      <div>Formato: <b>' + (S.fmt === '16:9' ? 'YouTube 16:9' : 'Reels 9:16') + '</b></div>'
+    + '      <div>Duración: <b>' + durMin + ' min</b></div>'
+    + '      <div>Ritmo: <b>' + esc(ritmoTxt) + '</b></div>'
+    + '    </div>'
+    + '  </div>'
+    + '  <div class="card">'
+    + '    <div class="card-title">Bloques Generados</div>'
+    + '    <div class="kv-line" style="margin-top:8px">'
+    + '      <div><b>' + nBloques + ' Bloques / Escenas</b></div>'
+    + '      <div><b>' + totalSubs + ' Sub-escenas</b></div>'
+    + '      <div style="margin-top:6px"><button type="button" class="btn btn-soft" style="padding:4px 10px;font-size:11.5px" data-a="nav" data-v="new">+ Nuevo / Ajustar</button></div>'
+    + '    </div>'
+    + '  </div>'
+    + '</div>'
+    + '<div class="card pipeline-card">'
+    + '  <div class="card-title">Progreso del Proyecto Actual' + (S.titulo ? ' — <span style="color:var(--pri)">' + esc(S.titulo) + '</span>' : '') + '</div>'
+    + '  <div class="pipeline-flow">'
+    + stages.map(([b, lbl, target], idx) => '<div class="stage-pill' + (idx === 0 ? ' active' : '') + '" data-a="nav" data-v="' + target + '"><b>' + esc(b) + '</b><span>' + esc(lbl) + '</span></div>' + (idx < stages.length - 1 ? '<span class="stage-arr">→</span>' : '')).join('')
+    + '  </div>'
+    + '  <div class="strip-blocks">' + stripHtml + '</div>'
+    + '</div>'
+    + '<div class="dash-bottom">'
+    + '  <div class="card">'
+    + '    <div class="kpi-row-flex"><div class="card-title">Escenas y Bloques del Proyecto</div><button type="button" class="btn btn-pri" style="padding:5px 10px;font-size:12px" data-a="nav" data-v="new">+ Crear / Generar</button></div>'
+    + '    <table class="data-table"><thead><tr><th>Bloque</th><th>Título / Tramo</th><th>Duración</th><th>Sub-escenas</th><th>Imágenes</th><th>Voz en Off</th><th>Acciones</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>'
+    + '  </div>'
+    + '  <div class="side-stack">'
+    + '    <div class="card">'
+    + '      <div class="policy-box">'
+    + '        <span style="font-size:20px">🛡️</span>'
+    + '        <div><div style="font-weight:700;font-size:13px">Filtro de Políticas YouTube</div><div class="card-sub">' + esc(polBadge) + '</div></div>'
+    + '      </div>'
+    + '      <div style="display:flex;gap:8px"><button type="button" class="btn btn-full" data-a="nav" data-v="datos">Revisar Guion</button><button type="button" class="btn btn-soft" data-a="sanitize-yt">Suavizar</button></div>'
+    + '    </div>'
+    + '    <div class="card">'
+    + '      <div class="thumb-preview-banner">'
+    + '        <div><div style="font-weight:800;font-size:14px">Miniatura de YouTube</div><div style="font-size:11.5px;opacity:0.9">Formato 16:9 · Alto impacto</div></div>'
+    + '        <span style="font-size:22px">▶</span>'
+    + '      </div>'
+    + '      <button type="button" class="btn btn-pri btn-full" data-a="gen-mini">' + (S.busy === 'mini' ? 'Generando Miniatura…' : 'Generar Miniatura') + '</button>'
+    + '    </div>'
+    + '    <div class="card">'
+    + '      <div class="card-title">Exportar Todo lo Generado</div>'
+    + '      <div class="export-grid">'
+    + '        <div class="export-tile" data-a="exp" data-k="docx"><span>📄</span><b>Word</b><small>(.docx)</small></div>'
+    + '        <div class="export-tile" data-a="exp" data-k="pptx"><span>📊</span><b>PowerPoint</b><small>(.pptx)</small></div>'
+    + '        <div class="export-tile" data-a="exp" data-k="pdf"><span>📕</span><b>PDF</b><small>(.pdf)</small></div>'
+    + '        <div class="export-tile" data-a="exp" data-k="txt"><span>📝</span><b>Notas</b><small>(.txt)</small></div>'
+    + '      </div>'
+    + '      <button type="button" class="btn btn-pri btn-full" data-a="exp" data-k="txt">Exportar Todo</button>'
+    + '    </div>'
+    + '  </div>'
+    + '</div>';
+}
+
+/* Render Sub-Views */
+function renderNewProject() {
+  return renderTopBar('Nuevo Proyecto', 'Configura el tema, formato, duración y ritmo para generar con Gemini')
+    + '<div class="card">'
+    + '  <div class="field-lbl">Tema de la Historia Stickman</div>'
+    + '  <input type="text" id="new-tema" class="studio-in" placeholder="Ej. La batalla secreta de los códigos o el origen de..." value="' + esc(S.tema) + '">'
+    + '  <div class="field-lbl">Formato</div>'
+    + '  <div class="choice-grid">'
+    + '    <button type="button" class="choice-card' + (S.fmt === '16:9' ? ' on' : '') + '" data-a="set-fmt" data-f="16:9"><b>YouTube (16:9)</b><small>Horizontal con sub-escenas</small></button>'
+    + '    <button type="button" class="choice-card' + (S.fmt === '9:16' ? ' on' : '') + '" data-a="set-fmt" data-f="9:16"><b>Reels (9:16)</b><small>Vertical · 6 escenas de 10s</small></button>'
+    + '  </div>'
+    + (S.fmt === '16:9'
+      ? '  <div class="field-lbl">Duración y Ritmo</div>'
+        + '  <div class="choice-grid">'
+        + [5, 10, 20].map(d => '<button type="button" class="choice-card' + (S.dur === d ? ' on' : '') + '" data-a="set-dur" data-d="' + d + '"><b>' + d + ' minutos</b><small>' + (d === 20 ? '10 bloques · 120s' : d + ' bloques · 60s') + '</small></button>').join('')
+        + '  </div>'
+        + '  <div class="choice-grid">'
+        + [['dinamico', 'Dinámico', '3 tomas · 20s'], ['agil', 'Muy ágil', '4 tomas · 15s']].map(([r, t, s]) => '<button type="button" class="choice-card' + (S.ritmo === r ? ' on' : '') + '" data-a="set-ritmo" data-r="' + r + '"><b>' + t + '</b><small>' + s + '</small></button>').join('')
+        + '  </div>'
+      : '')
+    + '  <div style="margin-top:16px;display:flex;gap:10px">'
+    + '    <button type="button" class="btn btn-pri" data-a="gen-all"' + (S.busy === 'gen' ? ' disabled' : '') + '>' + (S.busy === 'gen' ? 'Generando proyecto completo…' : '✨ Generar Condiciones con Gemini') + '</button>'
+    + '    <button type="button" class="btn" data-a="nav" data-v="dashboard">Volver al Dashboard</button>'
+    + '  </div>'
+    + '</div>';
+}
+
+function renderFieldEditorView(mode) {
+  const idx = mode === 'datos' ? S.sel : mode === 'img' ? S.isel : mode === 'anim' ? S.asel : S.vsel;
+  const sc = (S.esc && S.esc[idx]) || { nombre: 'Bloque ' + (idx + 1), desc: '', img: '', anim: '', voz: '', imgData: '' };
+  const titles = {
+    datos: ['Escenas y Guion', 'Edita el título general y la narración visual de cada bloque'],
+    img: ['Prompts de Imagen', 'Genera imágenes Stickman 2D y revisa prompts'],
+    anim: ['Animaciones', 'Prompts de movimiento de cámara y acción Stickman'],
+    voz: ['Voz en Off', 'Guion de locución en español por bloque']
+  };
+  const [hTitle, hSub] = titles[mode] || ['Editor', ''];
+  const fieldKey = mode === 'datos' ? 'desc' : mode;
+  const val = sc[fieldKey] || '';
+
+  return renderTopBar(hTitle, hSub)
+    + '<div class="card">'
+    + (mode === 'datos'
+      ? '  <div class="field-lbl">Título del Video</div>'
+        + '  <input type="text" id="ed-titulo" class="studio-in" value="' + esc(S.titulo) + '" placeholder="Título de la historia">'
+      : '')
+    + '  <div class="field-lbl">Bloques del Proyecto</div>'
+    + '  <div class="scene-tabs">'
+    + (S.esc || []).map((e, i) => '<button type="button" class="scene-tab' + (i === idx ? ' on' : '') + '" data-a="pick-tab" data-mode="' + mode + '" data-i="' + i + '">' + (i + 1) + (!String(e[fieldKey] || '').trim() ? '<span class="v-dot"></span>' : '') + '</button>').join('')
+    + '  </div>'
+    + '  <div style="font-weight:700;margin-bottom:8px">' + esc(sc.nombre) + ' · ' + esc(rng(idx)) + '</div>'
+    + '  <textarea id="ed-field" class="studio-ta" placeholder="Escribe o genera el contenido de este bloque…">' + esc(val) + '</textarea>'
+    + '  <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">'
+    + '    <button type="button" class="btn btn-pri" data-a="save-field" data-mode="' + mode + '" data-i="' + idx + '">Guardar Cambios</button>'
+    + '    <button type="button" class="btn" data-a="copy-txt" data-txt="' + esc(val) + '">Copiar Texto</button>'
+    + (mode === 'img'
+      ? '    <button type="button" class="btn btn-soft" data-a="gen-scene-img" data-i="' + idx + '">' + (S.busy === 'img' ? 'Generando Imagen…' : '🎨 Generar Imagen Stickman') + '</button>'
+      : '')
+    + '  </div>'
+    + (mode === 'img' && sc.imgData
+      ? '  <div style="margin-top:14px"><img src="' + esc(sc.imgData) + '" alt="Escena" style="max-width:420px;width:100%;border-radius:10px;border:1px solid var(--bd-line)"></div>'
+      : '')
+    + '</div>';
+}
+
+function renderConfigView() {
+  return renderTopBar('Configuración', 'Apariencia del escritorio, clave de Gemini y proyectos guardados')
+    + '<div class="card" style="margin-bottom:14px">'
+    + '  <div class="card-title">Tema Visual</div>'
+    + '  <div class="choice-grid">'
+    + THEMES.map(([id, name]) => '<button type="button" class="choice-card' + (S.theme === id ? ' on' : '') + '" data-a="set-theme" data-t="' + id + '"><b>' + esc(name) + '</b><small>' + (S.theme === id ? 'Activo' : 'Aplicar') + '</small></button>').join('')
+    + '  </div>'
+    + '  <div class="field-lbl">Clave de API de Gemini</div>'
+    + '  <div style="display:flex;gap:8px">'
+    + '    <input type="password" id="cfg-gkey" class="studio-in" value="' + esc(getApiKey()) + '" placeholder="AIza...">'
+    + '    <button type="button" class="btn btn-pri" data-a="save-cfg-key">Guardar</button>'
+    + '  </div>'
+    + '</div>'
+    + '<div class="card">'
+    + '  <div class="card-title">Proyectos Guardados</div>'
+    + renderProjectsListHtml()
+    + '</div>';
+}
+
+function renderProjectsListHtml() {
+  const all = ld('ps_proj', []).sort((a, b) => b.fecha - a.fecha);
+  const q = S.q.trim().toLowerCase();
+  const filtered = q ? all.filter(p => String(p.tema || '').toLowerCase().includes(q)) : all;
+  if (!filtered.length) return '<p class="card-sub" style="margin-top:8px">No hay proyectos guardados todavía.</p>';
+  return '<div style="margin-top:10px">' + filtered.map(p => {
+    const dt = new Date(p.fecha || Date.now()).toLocaleDateString();
+    return '<div class="proj-row-card">'
+      + '  <div class="proj-row-main" data-a="open-proj" data-id="' + p.id + '">'
+      + '    <div class="proj-av">' + esc((String(p.tema || '?')[0] || 'S').toUpperCase()) + '</div>'
+      + '    <div style="min-width:0"><div style="font-weight:700">' + esc(p.tema || 'Proyecto') + '</div><div class="card-sub">' + esc(p.meta || '') + ' · ' + esc(dt) + '</div></div>'
+      + '  </div>'
+      + '  <button type="button" class="btn" data-a="del-proj" data-id="' + p.id + '">Borrar</button>'
+      + '</div>';
+  }).join('') + '</div>';
+}
+
+function render() {
+  renderSidebar();
+  if (S.view === 'dashboard') mainEl.innerHTML = renderDashboard();
+  else if (S.view === 'new') mainEl.innerHTML = renderNewProject();
+  else if (S.view === 'datos' || S.view === 'img' || S.view === 'anim' || S.view === 'voz') mainEl.innerHTML = renderFieldEditorView(S.view);
+  else if (S.view === 'exp') {
+    mainEl.innerHTML = renderTopBar('Exportar Proyecto', 'Descarga todo el guion, prompts y narraciones en múltiples formatos')
+      + '<div class="card"><div class="card-title">Formatos Disponibles</div><div class="export-grid" style="margin-top:14px">'
+      + '<div class="export-tile" data-a="exp" data-k="docx"><span>📄</span><b>Word</b><small>.docx</small></div>'
+      + '<div class="export-tile" data-a="exp" data-k="pptx"><span>📊</span><b>PowerPoint</b><small>.pptx</small></div>'
+      + '<div class="export-tile" data-a="exp" data-k="pdf"><span>📕</span><b>PDF</b><small>.pdf</small></div>'
+      + '<div class="export-tile" data-a="exp" data-k="txt"><span>📝</span><b>Notas</b><small>.txt</small></div>'
+      + '</div></div>';
+  } else if (S.view === 'pol') {
+    const pol = evaluateProjectYouTubeCompliance();
+    mainEl.innerHTML = renderTopBar('Políticas YouTube', 'Validación de idoneidad para anunciantes y seguridad del contenido')
+      + '<div class="card"><div class="card-title">Estado actual: ' + (pol.status === 'ok' ? 'Apto (0 alertas)' : pol.issues.length + ' aviso(s)') + '</div>'
+      + '<p class="card-sub" style="margin:8px 0 12px">' + esc(YT_POLICY_RULES.promptGuard) + '</p>'
+      + '<button type="button" class="btn btn-pri" data-a="sanitize-yt">✨ Suavizar términos del proyecto</button></div>';
+  } else mainEl.innerHTML = renderConfigView();
+
+  renderOv();
+  const qInp = $('q-inp');
+  if (qInp) {
+    qInp.oninput = e => { S.q = e.target.value; if (S.view === 'config') render(); };
+  }
+}
+
+/* Action Dispatcher */
+async function act(a, el) {
+  if (a === 'nav') { S.view = el.dataset.v; render(); }
+  else if (a === 'set-fmt') { S.fmt = el.dataset.f; render(); }
+  else if (a === 'set-dur') { S.dur = +el.dataset.d; render(); }
+  else if (a === 'set-ritmo') { S.ritmo = el.dataset.r; render(); }
+  else if (a === 'set-theme') { applyTheme(el.dataset.t); render(); }
+  else if (a === 'save-proj') { guardar(); }
+  else if (a === 'open-projects') { S.view = 'config'; render(); }
+  else if (a === 'open-proj') { abrir(el.dataset.id); render(); }
+  else if (a === 'del-proj') {
+    const next = ld('ps_proj', []).filter(x => String(x.id) !== String(el.dataset.id));
+    sv('ps_proj', next);
+    toast('Proyecto eliminado');
+    render();
+  }
+  else if (a === 'open-key') {
+    showModal(
+      'Clave de API de Gemini',
+      '<input type="password" id="m-gkey" class="studio-in" value="' + esc(getApiKey()) + '" placeholder="AIza...">',
+      '<button type="button" class="btn" data-a="clr-key">Borrar</button><button type="button" class="btn btn-pri" data-a="save-key">Guardar</button>'
+    );
+  }
+  else if (a === 'save-key') {
+    const i = $('m-gkey');
+    setApiKey(i ? i.value : '');
+    closeModal();
+    toast('✓ Clave de Gemini guardada');
+  }
+  else if (a === 'save-cfg-key') {
+    const i = $('cfg-gkey');
+    setApiKey(i ? i.value : '');
+    toast('✓ Clave de Gemini guardada');
+  }
+  else if (a === 'clr-key') {
+    setApiKey('');
+    closeModal();
+    toast('Clave eliminada');
+  }
+  else if (a === 'close-modal') { closeModal(); }
+  else if (a === 'gen-all') {
+    const inp = $('new-tema');
+    const temaVal = (inp ? inp.value : S.tema).trim();
+    if (!temaVal) { toast('Escribe primero el tema de la historia'); return; }
+    S.tema = temaVal;
+    S.busy = 'gen';
+    render();
+    try {
+      await generateFullProject(temaVal);
+      guardar();
+      S.view = 'dashboard';
+      toast('✓ Proyecto Stickman generado y guardado');
+    } catch (err) {
+      toast('Error al generar: ' + (err.message || err));
+    } finally {
+      S.busy = '';
+      render();
+    }
+  }
+  else if (a === 'pick-tab') {
+    const m = el.dataset.mode, i = +el.dataset.i;
+    if (m === 'datos') S.sel = i;
+    else if (m === 'img') S.isel = i;
+    else if (m === 'anim') S.asel = i;
+    else if (m === 'voz') S.vsel = i;
+    render();
+  }
+  else if (a === 'edit-scene') {
+    S.sel = +el.dataset.i;
+    S.view = 'datos';
+    render();
+  }
+  else if (a === 'save-field') {
+    const m = el.dataset.mode, i = +el.dataset.i;
+    const fk = m === 'datos' ? 'desc' : m;
+    const ta = $('ed-field');
+    const titInp = $('ed-titulo');
+    if (titInp) S.titulo = titInp.value;
+    if (ta && S.esc[i]) S.esc[i][fk] = ta.value;
+    toast('✓ Cambios guardados en memoria');
+    render();
+  }
+  else if (a === 'copy-txt') {
+    try { await navigator.clipboard.writeText(el.dataset.txt || ''); toast('✓ Copiado al portapapeles'); }
+    catch (e) { toast('No se pudo copiar'); }
+  }
+  else if (a === 'gen-scene-img') {
+    const i = +el.dataset.i;
+    const sc = S.esc[i];
+    if (!sc) return;
+    S.busy = 'img';
+    render();
+    try {
+      const prompt = sc.img || (sc.desc + ' ' + ESTILO + ' ' + PERSONAJE);
+      const dataUrl = await callGeminiImage(prompt, S.cfg.fmt || '16:9');
+      sc.imgData = dataUrl;
+      if (Array.isArray(sc.subEscenas) && sc.subEscenas[0]) sc.subEscenas[0].imgData = dataUrl;
+      toast('✓ Imagen generada para Bloque ' + (i + 1));
+    } catch (err) {
+      toast('Error de imagen: ' + (err.message || err));
+    } finally {
+      S.busy = '';
+      render();
+    }
+  }
+  else if (a === 'gen-mini') {
+    S.busy = 'mini';
+    render();
+    try {
+      const p = S.mini || ((S.titulo || S.tema || 'Historia Stickman') + ' ' + ESTILO_MINIATURA);
+      S.mimg = await callGeminiImage(p, '16:9');
+      toast('✓ Miniatura 16:9 generada');
+    } catch (err) {
+      toast('Error en miniatura: ' + (err.message || err));
+    } finally {
+      S.busy = '';
+      render();
+    }
+  }
+  else if (a === 'sanitize-yt') {
+    const n = autoSanitizeProjectForYouTube();
+    toast(n ? '✓ Se suavizaron ' + n + ' campo(s) para YouTube' : '✓ Contenido ya limpio');
+    render();
+  }
+  else if (a === 'exp') {
+    await doExport(el.dataset.k);
+  }
+  else if (a === 'win-min') {
+    if (window.stickStudioWin && window.stickStudioWin.minimize) window.stickStudioWin.minimize();
+    else toast('Minimizar disponible en la ventana nativa de Windows (Electron)');
+  }
+  else if (a === 'win-max') {
+    if (window.stickStudioWin && window.stickStudioWin.toggleMaximize) window.stickStudioWin.toggleMaximize();
+    else toast('Maximizar disponible en la ventana nativa de Windows (Electron)');
+  }
+  else if (a === 'win-close') {
+    if (window.stickStudioWin && window.stickStudioWin.close) window.stickStudioWin.close();
+    else toast('Cerrar disponible en la ventana nativa de Windows (Electron)');
+  }
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-a]');
+  if (el && !el.disabled) act(el.dataset.a, el);
+});
+
+window.addEventListener('online', () => { S.online = true; render(); });
+window.addEventListener('offline', () => { S.online = false; render(); });
+
+applyTheme(S.theme);
+blank();
+render();
+$('spi').src = logo;
+$('tb-ico').src = logo;
+setTimeout(() => { $('sp').classList.add('h'); }, 900);
+</script>
+</body>
+</html>
