@@ -15,16 +15,16 @@ jobs:
       - name: Instalar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Instalar dependencias
         run: npm install
 
       - name: Compilar instalador de Windows
-        run: npm run build
+        run: npm run build:win
 
       - name: Subir ejecutable como artefacto
         uses: actions/upload-artifact@v4
         with:
           name: StickStudio-Windows
-          path: dist/*.exe
+          path: dist/
